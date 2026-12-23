@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUMBER HARAPAN - Aplikasi Kasir & Stok Pupuk Eceran</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 400 800;
+            font-display: swap;
+            src: local('Inter'), url('https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTcviYw.woff2') format('woff2');
+        }
+    </style>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        tani: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f4f7f4;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Styling khusus untuk cetak struk */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-receipt, #printable-receipt * {
+                visibility: visible;
+            }
+            #printable-receipt {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                max-width: 300px;
+                margin: 0 auto;
+                padding: 10px;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header Aplikasi -->
+    <header class="bg-tani-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/15 p-2 rounded-xl">
+                    <i data-lucide="sprout" class="w-6 h-6 text-tani-200"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">SUMBER HARAPAN</h1>
+                    <p class="text-xs text-tani-100 opacity-90">Kasir, Stok & Bon Pupuk Eceran</p>
+                </div>
+            </div>
+            <div class="text-right hidden sm:block">
+                <p id="current-date" class="text-xs font-medium text-tani-100"></p>
+                <p class="text-[11px] text-tani-200/80">Data tersimpan otomatis di browser</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+
+        <!-- 1. DASHBOARD RINGKASAN CEPAT -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Penjualan Hari Ini -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-tani-100 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Penjualan Hari Ini</span>
+                    <div class="p-1.5 bg-tani-50 rounded-lg text-tani-600">
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="stat-sales-today" class="text-xl sm:text-2xl font-bold text-tani-800">Rp 0</p>
+                    <p id="stat-tx-today" class="text-xs text-slate-500 mt-0.5">0 transaksi</p>
+                </div>
+            </div>
+
+            <!-- Estimasi Keuntungan Hari Ini -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-tani-100 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Untung Hari Ini</span>
+                    <div class="p-1.5 bg-emerald-50 rounded-lg text-emerald-600">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="stat-profit-today" class="text-xl sm:text-2xl font-bold text-emerald-700">Rp 0</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Estimasi laba kotor</p>
+                </div>
+            </div>
+
+            <!-- Total Piutang / Bon Belum Lunas -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-rose-100 flex flex-col justify-between cursor-pointer hover:border-rose-300 transition" onclick="switchTab('bon')">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Piutang / Bon</span>
+                    <div class="p-1.5 bg-rose-50 rounded-lg text-rose-600">
+                        <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="stat-total-debt" class="text-xl sm:text-2xl font-bold text-rose-700">Rp 0</p>
+                    <p id="stat-count-debt" class="text-xs text-rose-600 font-medium mt-0.5">0 bon belum lunas</p>
+                </div>
+            </div>
+
+            <!-- Ringkasan Total Stok Semua Pupuk -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-blue-100 flex flex-col justify-between cursor-pointer hover:border-blue-300 transition" onclick="switchTab('stok')">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Stok</span>
+                    <div class="p-1.5 bg-blue-50 rounded-lg text-blue-600">
+                        <i data-lucide="package" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="stat-total-stock" class="text-xl sm:text-2xl font-bold text-slate-800">0 kg</p>
+                    <p id="stat-product-count" class="text-xs text-blue-600 font-medium mt-0.5">4 jenis pupuk</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Navigasi Tab -->
+        <nav class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/80 grid grid-cols-2 sm:grid-cols-4 gap-1 sticky top-16 z-20">
+            <button onclick="switchTab('kasir')" id="tab-btn-kasir" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all bg-tani-600 text-white shadow-sm">
+                <i data-lucide="calculator" class="w-4 h-4"></i>
+                <span>Kasir</span>
+            </button>
+            <button onclick="switchTab('bon')" id="tab-btn-bon" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                <span>Daftar Bon</span>
+            </button>
+            <button onclick="switchTab('stok')" id="tab-btn-stok" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                <i data-lucide="boxes" class="w-4 h-4"></i>
+                <span>Stok & Harga</span>
+            </button>
+            <button onclick="switchTab('riwayat')" id="tab-btn-riwayat" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100">
+                <i data-lucide="history" class="w-4 h-4"></i>
+                <span>Riwayat</span>
+            </button>
+        </nav>
+
+        <!-- 2. TAB KASIR (TRANSAKSI PENJUALAN) -->
+        <section id="tab-kasir" class="space-y-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="shopping-cart" class="w-5 h-5 text-tani-600"></i>
+                    Transaksi Penjualan Baru
+                </h2>
+
+                <!-- Pilih Jenis Pupuk (Dinamis) -->
+                <div class="mb-5">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">1. Pilih Jenis Pupuk</label>
+                    <div id="fertilizer-selector-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <!-- Dirender dinamis oleh JS -->
+                    </div>
+                </div>
+
+                <!-- Input Jumlah Berat (kg) & Tombol Cepat -->
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="input-weight" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">2. Jumlah Berat (kg)</label>
+                        <button type="button" onclick="setWeight(0)" class="text-xs text-red-600 font-medium hover:underline">Reset berat</button>
+                    </div>
+                    <div class="relative">
+                        <input type="number" id="input-weight" step="0.1" min="0" placeholder="0" oninput="calculateTotal()"
+                            class="w-full text-2xl sm:text-3xl font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-2xl px-4 py-3.5 pr-16 focus:outline-none focus:ring-2 focus:ring-tani-500 focus:border-tani-500 transition-all">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-lg">kg</span>
+                    </div>
+                    <!-- Tombol Cepat (1, 2, 5, 10, 25, 50 kg) -->
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-2.5">
+                        <button type="button" onclick="addWeight(1)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+1 kg</button>
+                        <button type="button" onclick="addWeight(2)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+2 kg</button>
+                        <button type="button" onclick="addWeight(5)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+5 kg</button>
+                        <button type="button" onclick="addWeight(10)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+10 kg</button>
+                        <button type="button" onclick="addWeight(25)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+25 kg</button>
+                        <button type="button" onclick="addWeight(50)" class="py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-800 font-semibold text-xs sm:text-sm border border-tani-200 active:scale-95 transition">+50 kg</button>
+                    </div>
+                    <p id="weight-warning" class="hidden text-xs text-red-600 font-medium mt-2">
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                            <span>Jumlah melebihi sisa stok yang tersedia!</span>
+                        </span>
+                    </p>
+                </div>
+
+                <!-- Ringkasan Harga Otomatis -->
+                <div class="bg-tani-900 text-white rounded-2xl p-4 sm:p-5 mb-5 shadow-inner">
+                    <div class="flex justify-between text-xs sm:text-sm text-tani-200 mb-1">
+                        <span>Harga Satuan (<span id="summary-type">Urea</span>)</span>
+                        <span id="summary-price-per-kg">Rp 3.000 / kg</span>
+                    </div>
+                    <div class="flex justify-between items-end border-t border-white/15 pt-2.5 mt-2">
+                        <span class="text-sm font-medium text-tani-100">Total Bayar</span>
+                        <span id="summary-total" class="text-2xl sm:text-3xl font-extrabold tracking-tight">Rp 0</span>
+                    </div>
+                </div>
+
+                <!-- Metode Pembayaran: Tunai / Bon -->
+                <div class="mb-5">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">3. Metode Pembayaran</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="setPaymentMethod('tunai')" id="btn-method-tunai" class="py-3 px-4 rounded-xl border-2 border-tani-600 bg-tani-50 text-tani-800 font-bold text-sm flex items-center justify-center gap-2 transition">
+                            <i data-lucide="banknote" class="w-4 h-4"></i>
+                            Tunai (Cash)
+                        </button>
+                        <button type="button" onclick="setPaymentMethod('bon')" id="btn-method-bon" class="py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-sm flex items-center justify-center gap-2 transition">
+                            <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+                            Bon / Hutang
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bagian Pembayaran TUNAI -->
+                <div id="section-tunai" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                    <div>
+                        <label for="input-paid" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Uang Dibayar (Rp)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">Rp</span>
+                            <input type="number" id="input-paid" min="0" placeholder="0" oninput="calculateChange()"
+                                class="w-full text-lg font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl pl-11 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-tani-500">
+                        </div>
+                        <div class="flex gap-1.5 mt-2 flex-wrap">
+                            <button type="button" onclick="setExactPayment()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Uang Pas</button>
+                            <button type="button" onclick="addPayment(10000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">+10rb</button>
+                            <button type="button" onclick="addPayment(50000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">+50rb</button>
+                            <button type="button" onclick="addPayment(100000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">+100rb</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Kembalian</label>
+                        <div id="change-box" class="w-full rounded-xl px-4 py-3 bg-slate-100 border border-slate-200 flex items-center justify-between min-h-13.5">
+                            <span id="change-label" class="text-sm font-medium text-slate-500">Kembalian</span>
+                            <span id="summary-change" class="text-lg font-bold text-slate-800">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bagian Pembayaran BON / HUTANG -->
+                <div id="section-bon" class="hidden grid-cols-1 sm:grid-cols-2 gap-4 mb-5 p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
+                    <div>
+                        <label for="input-dp" class="block text-xs font-semibold text-rose-700 uppercase tracking-wider mb-1.5">DP / Uang Muka (Opsional)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">Rp</span>
+                            <input type="number" id="input-dp" min="0" placeholder="0" oninput="calculateDebtPreview()"
+                                class="w-full text-lg font-bold text-slate-900 bg-white border border-rose-300 rounded-xl pl-11 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        </div>
+                        <p class="text-[11px] text-rose-600 mt-1">Biarkan 0 jika tidak ada uang muka.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-rose-700 uppercase tracking-wider mb-1.5">Sisa Hutang Dicatat</label>
+                        <div class="w-full rounded-xl px-4 py-2.5 bg-white border border-rose-200 flex items-center justify-between min-h-12.5">
+                            <span class="text-sm font-medium text-rose-600">Sisa Bon</span>
+                            <span id="summary-debt-preview" class="text-lg font-bold text-rose-700">Rp 0</span>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="input-phone" class="block text-xs font-semibold text-rose-700 uppercase tracking-wider mb-1.5">Nomor HP / WA Pembeli <span class="text-slate-500 font-normal">(Opsional)</span></label>
+                        <input type="tel" id="input-phone" placeholder="Contoh: 081234567890"
+                            class="w-full text-sm bg-white border border-rose-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    </div>
+                </div>
+
+                <!-- Data Pembeli & Catatan -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label for="input-buyer" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Nama Pembeli <span id="buyer-required-badge" class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="text" id="input-buyer" placeholder="Misal: Pak Budi"
+                            class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-tani-500">
+                    </div>
+                    <div>
+                        <label for="input-note" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Catatan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="text" id="input-note" placeholder="Misal: Bawa karung sendiri"
+                            class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-tani-500">
+                    </div>
+                </div>
+
+                <!-- Tombol Simpan Transaksi -->
+                <button type="button" onclick="saveTransaction()" id="btn-save-tx"
+                    class="w-full py-4 rounded-2xl bg-tani-600 hover:bg-tani-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-tani-600/25 flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span id="btn-save-tx-text">Simpan Transaksi & Cetak Struk</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. TAB DAFTAR BON / HUTANG -->
+        <section id="tab-bon" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="notebook-pen" class="w-5 h-5 text-rose-600"></i>
+                            Daftar Bon / Hutang Pembeli
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Kelola piutang dan catat cicilan pembayaran.</p>
+                    </div>
+                    <div class="bg-slate-100 p-1 rounded-xl flex text-xs font-semibold w-fit">
+                        <button type="button" onclick="setDebtFilter('unpaid')" id="debt-filter-unpaid" class="px-3 py-1.5 rounded-lg bg-white text-rose-700 shadow-sm">Belum Lunas</button>
+                        <button type="button" onclick="setDebtFilter('all')" id="debt-filter-all" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Semua</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto -mx-4 sm:mx-0">
+                    <table class="w-full text-left border-collapse min-w-162.5">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-50/70">
+                                <th class="py-3 px-4">Pembeli & Tanggal</th>
+                                <th class="py-3 px-4">Pupuk</th>
+                                <th class="py-3 px-4 text-right">Total Bon</th>
+                                <th class="py-3 px-4 text-right">Sudah Dibayar</th>
+                                <th class="py-3 px-4 text-right">Sisa Hutang</th>
+                                <th class="py-3 px-4 text-center">Status</th>
+                                <th class="py-3 px-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="debt-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="debt-empty" class="hidden py-10 text-center text-slate-400">
+                    <i data-lucide="check-circle" class="w-10 h-10 mx-auto mb-2 opacity-50 text-emerald-500"></i>
+                    <p class="text-sm font-medium">Tidak ada catatan bon pada filter ini.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. TAB STOK & HARGA (PENGATURAN + TAMBAH PRODUK BARU) -->
+        <section id="tab-stok" class="hidden space-y-5">
+            <!-- Form Tambah Stok (Restock) -->
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="package-plus" class="w-5 h-5 text-tani-600"></i>
+                    Tambah Stok Baru (Restock)
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Jenis Pupuk</label>
+                        <select id="restock-type" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-tani-500">
+                            <!-- Diisi dinamis oleh JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Satuan</label>
+                        <select id="restock-unit" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-tani-500">
+                            <option value="karung">Karung (1 = 50 kg)</option>
+                            <option value="kg">Kilogram (kg)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Jumlah</label>
+                        <input type="number" id="restock-qty" min="0.1" step="0.1" placeholder="Misal: 5"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-tani-500">
+                    </div>
+                    <button type="button" onclick="addStock()" class="w-full py-2.5 px-4 rounded-xl bg-tani-600 hover:bg-tani-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        Tambahkan Stok
+                    </button>
+                </div>
+            </div>
+
+            <!-- Form Pengaturan Harga Modal & Jual (Dinamis) -->
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="tags" class="w-5 h-5 text-tani-600"></i>
+                        Daftar Pupuk & Pengaturan Harga
+                    </h2>
+                    <button type="button" onclick="openAddProductModal()" class="px-4 py-2 rounded-xl bg-tani-50 hover:bg-tani-100 text-tani-700 border border-tani-200 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Tambah Produk Baru
+                    </button>
+                </div>
+
+                <div id="settings-products-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Dirender dinamis oleh JS -->
+                </div>
+
+                <div class="mt-5 flex justify-end">
+                    <button type="button" onclick="savePrices()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-tani-600 hover:bg-tani-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition shadow-sm">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Simpan Semua Perubahan Harga & Stok
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. TAB RIWAYAT TRANSAKSI -->
+        <section id="tab-riwayat" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="receipt" class="w-5 h-5 text-tani-600"></i>
+                        Riwayat Transaksi
+                    </h2>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <!-- Filter -->
+                        <div class="bg-slate-100 p-1 rounded-xl flex text-xs font-semibold">
+                            <button type="button" onclick="setHistoryFilter('today')" id="filter-today" class="px-3 py-1.5 rounded-lg bg-white text-tani-700 shadow-sm">Hari Ini</button>
+                            <button type="button" onclick="setHistoryFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Semua</button>
+                        </div>
+                        <!-- Tombol Ekspor CSV -->
+                        <button type="button" onclick="exportToCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            Ekspor CSV/Excel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabel Riwayat -->
+                <div class="overflow-x-auto -mx-4 sm:mx-0">
+                    <table class="w-full text-left border-collapse min-w-162.5">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-50/70">
+                                <th class="py-3 px-4">Waktu & Pembeli</th>
+                                <th class="py-3 px-4">Pupuk & Metode</th>
+                                <th class="py-3 px-4 text-right">Berat</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                                <th class="py-3 px-4 text-right">Untung</th>
+                                <th class="py-3 px-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi oleh JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="history-empty" class="hidden py-10 text-center text-slate-400">
+                    <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                    <p class="text-sm font-medium">Belum ada transaksi yang tercatat.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-400">
+        SUMBER HARAPAN &copy; 2026 &bull; Aplikasi Kasir, Stok & Bon Pupuk Eceran (Penyimpanan Lokal Browser)
+    </footer>
+
+    <!-- Modal Struk Transaksi -->
+    <div id="receipt-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div id="printable-receipt" class="border border-dashed border-slate-300 rounded-2xl p-4 bg-white text-slate-800">
+                <div class="text-center border-b border-dashed border-slate-300 pb-3 mb-3">
+                    <h3 class="font-bold text-lg text-slate-900">SUMBER HARAPAN</h3>
+                    <p class="text-xs text-slate-500">Struk Penjualan Pupuk Eceran</p>
+                    <p id="rcp-date" class="text-[11px] text-slate-400 mt-1"></p>
+                </div>
+                <div class="space-y-1.5 text-sm border-b border-dashed border-slate-300 pb-3 mb-3">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Pembeli:</span>
+                        <span id="rcp-buyer" class="font-medium">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Metode:</span>
+                        <span id="rcp-method" class="font-bold text-tani-700">Tunai</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Produk:</span>
+                        <span id="rcp-product" class="font-bold">Pupuk Urea</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Berat:</span>
+                        <span id="rcp-weight" class="font-medium">0 kg</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Harga/kg:</span>
+                        <span id="rcp-price" class="font-medium">Rp 0</span>
+                    </div>
+                </div>
+                <div class="space-y-1.5 text-sm">
+                    <div class="flex justify-between font-bold text-base text-slate-900">
+                        <span>Total:</span>
+                        <span id="rcp-total">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between text-slate-600">
+                        <span id="rcp-paid-label">Dibayar:</span>
+                        <span id="rcp-paid">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between font-semibold" id="rcp-change-row">
+                        <span id="rcp-change-label">Kembalian:</span>
+                        <span id="rcp-change">Rp 0</span>
+                    </div>
+                </div>
+                <p id="rcp-note" class="text-xs text-slate-500 italic mt-3 pt-2 border-t border-dashed border-slate-200 hidden"></p>
+                <p class="text-center text-[11px] text-slate-400 mt-4">Terima kasih atas kunjungan Anda!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 no-print">
+                <button type="button" onclick="window.print()" class="py-2.5 rounded-xl bg-tani-600 hover:bg-tani-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    Cetak Struk
+                </button>
+                <button type="button" onclick="closeReceiptModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Produk Pupuk Baru -->
+    <div id="add-product-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Tambah Jenis Pupuk Baru</h3>
+                <button type="button" onclick="closeAddProductModal()" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pupuk</label>
+                    <input type="text" id="new-prod-name" placeholder="Misal: SP-36, Organik, KCL" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tani-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Modal / kg (Rp)</label>
+                        <input type="number" id="new-prod-cost" min="0" placeholder="2500" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tani-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jual / kg (Rp)</label>
+                        <input type="number" id="new-prod-sell" min="0" placeholder="3500" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tani-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Stok Awal (kg)</label>
+                    <input type="number" id="new-prod-stock" min="0" placeholder="50" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tani-500">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="closeAddProductModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</button>
+                <button type="button" onclick="saveNewProduct()" class="py-2.5 rounded-xl bg-tani-600 hover:bg-tani-700 text-white text-sm font-semibold">Simpan Produk</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Catat Cicilan / Pelunasan Bon -->
+    <div id="pay-debt-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base">Catat Cicilan / Bayar Bon</h3>
+                <button type="button" onclick="closePayDebtModal()" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-sm space-y-1">
+                <p class="font-bold text-slate-900" id="pay-debt-buyer">Nama Pembeli</p>
+                <p class="text-xs text-slate-600" id="pay-debt-desc">Urea 10 kg</p>
+                <div class="flex justify-between pt-2 border-t border-rose-200/70 mt-2">
+                    <span class="text-rose-700 font-medium">Sisa Hutang:</span>
+                    <span class="text-rose-800 font-bold" id="pay-debt-remaining">Rp 0</span>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Nominal Pembayaran / Cicilan (Rp)</label>
+                <input type="number" id="pay-debt-amount" min="1" class="w-full text-lg font-bold bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-tani-500">
+                <button type="button" onclick="fillFullDebtPayment()" class="mt-2 text-xs font-semibold text-tani-700 hover:underline">Isi Lunas Semuanya</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closePayDebtModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</button>
+                <button type="button" onclick="submitDebtPayment()" class="py-2.5 rounded-xl bg-tani-600 hover:bg-tani-700 text-white text-sm font-semibold">Simpan Bayar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2 z-50 transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+        <i data-lucide="check-circle" class="w-4 h-4 text-tani-400"></i>
+        <span id="toast-message">Berhasil!</span>
+    </div>
+
+    <!-- Modal Konfirmasi Hapus Transaksi (Pengganti confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-slate-900">Hapus Transaksi?</h3>
+                <p class="text-xs text-slate-500 mt-1">Stok pupuk akan otomatis dikembalikan ke gudang.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</button>
+                <button type="button" id="btn-confirm-delete" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'SumberHarapan_data_v2';
+
+        const defaultData = {
+            products: {
+                urea: { name: 'Urea', cost: 2250, sell: 3000, stock: 100 },
+                phonska: { name: 'Phonska', cost: 2300, sell: 3200, stock: 100 },
+                npk: { name: 'NPK', cost: 3500, sell: 4500, stock: 50 },
+                za: { name: 'ZA', cost: 2000, sell: 2800, stock: 50 }
+            },
+            transactions: []
+        };
+
+        let appData = loadData();
+        let selectedType = Object.keys(appData.products)[0] || 'urea';
+        let paymentMethod = 'tunai';
+        let historyFilter = 'today';
+        let debtFilter = 'unpaid';
+        let deleteTargetId = null;
+        let payDebtTargetId = null;
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.products && parsed.transactions) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+            }
+            return JSON.parse(JSON.stringify(defaultData));
+        }
+
+        function closeReceiptModal() {
+            const modal = document.getElementById('receipt-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function persistData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast('Gagal menyimpan ke memori browser!', true);
+            }
+        }
+
+        // --- FORMATTER ---
+        function formatRupiah(num) {
+            return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+        }
+
+        function formatKg(num) {
+            return (Number(num) || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' kg';
+        }
+
+        function isToday(isoString) {
+            const d = new Date(isoString);
+            const now = new Date();
+            return d.getDate() === now.getDate() &&
+                   d.getMonth() === now.getMonth() &&
+                   d.getFullYear() === now.getFullYear();
+        }
+
+        function formatDateTime(isoString) {
+            const d = new Date(isoString);
+            return d.toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        // --- TOAST NOTIFIKASI ---
+        let toastTimer;
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = msg;
+            toast.className = `fixed bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2 z-50 transition-all duration-300 ${isError ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'}`;
+            toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+            }, 2500);
+        }
+
+        // --- NAVIGASI TAB ---
+        function switchTab(tabName) {
+            const tabs = ['kasir', 'bon', 'stok', 'riwayat'];
+            tabs.forEach(t => {
+                const section = document.getElementById('tab-' + t);
+                const btn = document.getElementById('tab-btn-' + t);
+                if (t === tabName) {
+                    section.classList.remove('hidden');
+                    btn.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all bg-tani-600 text-white shadow-sm';
+                } else {
+                    section.classList.add('hidden');
+                    btn.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-slate-100';
+                }
+            });
+            if (tabName === 'kasir') renderFertilizerSelector();
+            if (tabName === 'bon') renderDebts();
+            if (tabName === 'riwayat') renderHistory();
+            if (tabName === 'stok') loadSettingsForm();
+            lucide.createIcons();
+        }
+
+        // --- UPDATE DASHBOARD ---
+        function renderDashboard() {
+            const todayTxs = appData.transactions.filter(tx => isToday(tx.date));
+            const totalSales = todayTxs.reduce((sum, tx) => sum + tx.total, 0);
+            const totalProfit = todayTxs.reduce((sum, tx) => sum + tx.profit, 0);
+
+            document.getElementById('stat-sales-today').textContent = formatRupiah(totalSales);
+            document.getElementById('stat-tx-today').textContent = `${todayTxs.length} transaksi`;
+            document.getElementById('stat-profit-today').textContent = formatRupiah(totalProfit);
+
+            // Hitung total piutang / bon belum lunas
+            const unpaidDebts = appData.transactions.filter(tx => tx.paymentMethod === 'bon' && tx.remainingDebt > 0);
+            const totalDebtAmount = unpaidDebts.reduce((sum, tx) => sum + tx.remainingDebt, 0);
+            document.getElementById('stat-total-debt').textContent = formatRupiah(totalDebtAmount);
+            document.getElementById('stat-count-debt').textContent = `${unpaidDebts.length} bon belum lunas`;
+
+            // Hitung total stok semua produk
+            const keys = Object.keys(appData.products);
+            const totalStock = keys.reduce((sum, k) => sum + (appData.products[k].stock || 0), 0);
+            document.getElementById('stat-total-stock').textContent = formatKg(totalStock);
+            document.getElementById('stat-product-count').textContent = `${keys.length} jenis pupuk`;
+
+            renderFertilizerSelector();
+        }
+
+        // --- RENDER PEMILIH PUPUK DINAMIS DI KASIR ---
+        function renderFertilizerSelector() {
+            const grid = document.getElementById('fertilizer-selector-grid');
+            const keys = Object.keys(appData.products);
+            if (!appData.products[selectedType]) selectedType = keys[0];
+
+            grid.innerHTML = keys.map(key => {
+                const p = appData.products[key];
+                const isSelected = key === selectedType;
+                return `
+                    <button type="button" onclick="selectFertilizer('${key}')"
+                        class="p-3.5 rounded-2xl border-2 text-left transition-all relative overflow-hidden ${isSelected ? 'border-tani-600 bg-tani-50/70 ring-2 ring-tani-600/20' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-base text-slate-900 truncate pr-1">${p.name}</span>
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isSelected ? 'bg-tani-600' : 'bg-slate-200'}"></span>
+                        </div>
+                        <p class="text-xs sm:text-sm font-semibold ${isSelected ? 'text-tani-700' : 'text-slate-600'}">${formatRupiah(p.sell)}/kg</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Stok: ${formatKg(p.stock)}</p>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // --- LOGIKA KASIR ---
+        function selectFertilizer(type) {
+            selectedType = type;
+            renderFertilizerSelector();
+            calculateTotal();
+        }
+
+        function setPaymentMethod(method) {
+            paymentMethod = method;
+            const btnTunai = document.getElementById('btn-method-tunai');
+            const btnBon = document.getElementById('btn-method-bon');
+            const secTunai = document.getElementById('section-tunai');
+            const secBon = document.getElementById('section-bon');
+            const badge = document.getElementById('buyer-required-badge');
+            const btnText = document.getElementById('btn-save-tx-text');
+
+            if (method === 'tunai') {
+                btnTunai.className = 'py-3 px-4 rounded-xl border-2 border-tani-600 bg-tani-50 text-tani-800 font-bold text-sm flex items-center justify-center gap-2 transition';
+                btnBon.className = 'py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-sm flex items-center justify-center gap-2 transition';
+                secTunai.classList.remove('hidden');
+                secBon.classList.add('hidden');
+                badge.textContent = '(Opsional)';
+                badge.className = 'text-slate-400 font-normal';
+                btnText.textContent = 'Simpan Transaksi & Cetak Struk';
+            } else {
+                btnBon.className = 'py-3 px-4 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-800 font-bold text-sm flex items-center justify-center gap-2 transition';
+                btnTunai.className = 'py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-bold text-sm flex items-center justify-center gap-2 transition';
+                secBon.classList.remove('hidden');
+                secTunai.classList.add('hidden');
+                badge.textContent = '(Wajib untuk Bon)';
+                badge.className = 'text-rose-600 font-semibold';
+                btnText.textContent = 'Simpan Bon & Cetak Struk';
+                calculateDebtPreview();
+            }
+        }
+
+        function calculateDebtPreview() {
+            const total = getCurrentTotal();
+            const dp = Math.max(0, parseFloat(document.getElementById('input-dp').value) || 0);
+            const remaining = Math.max(0, total - dp);
+            document.getElementById('summary-debt-preview').textContent = formatRupiah(remaining);
+        }
+
+        function addWeight(amount) {
+            const input = document.getElementById('input-weight');
+            const current = parseFloat(input.value) || 0;
+            input.value = Math.round((current + amount) * 100) / 100;
+            calculateTotal();
+        }
+
+        function setWeight(amount) {
+            document.getElementById('input-weight').value = amount === 0 ? '' : amount;
+            calculateTotal();
+        }
+
+        function getCurrentTotal() {
+            const weight = parseFloat(document.getElementById('input-weight').value) || 0;
+            const prod = appData.products[selectedType];
+            return Math.round(weight * prod.sell);
+        }
+
+        function calculateTotal() {
+            const prod = appData.products[selectedType];
+            const weight = parseFloat(document.getElementById('input-weight').value) || 0;
+            const total = getCurrentTotal();
+
+            document.getElementById('summary-type').textContent = prod.name;
+            document.getElementById('summary-price-per-kg').textContent = formatRupiah(prod.sell) + ' / kg';
+            document.getElementById('summary-total').textContent = formatRupiah(total);
+
+            const warn = document.getElementById('weight-warning');
+            if (weight > prod.stock) {
+                warn.classList.remove('hidden');
+            } else {
+                warn.classList.add('hidden');
+            }
+            calculateChange();
+            if (paymentMethod === 'bon') calculateDebtPreview();
+        }
+
+        function setExactPayment() {
+            const total = getCurrentTotal();
+            document.getElementById('input-paid').value = total > 0 ? total : '';
+            calculateChange();
+        }
+
+        function addPayment(amount) {
+            const input = document.getElementById('input-paid');
+            const current = parseFloat(input.value) || 0;
+            input.value = current + amount;
+            calculateChange();
+        }
+
+        function calculateChange() {
+            const total = getCurrentTotal();
+            const paid = parseFloat(document.getElementById('input-paid').value) || 0;
+            const diff = paid - total;
+
+            const box = document.getElementById('change-box');
+            const label = document.getElementById('change-label');
+            const value = document.getElementById('summary-change');
+
+            if (paid === 0 && total === 0) {
+                box.className = 'w-full rounded-xl px-4 py-3 bg-slate-100 border border-slate-200 flex items-center justify-between min-h-[54px]';
+                label.textContent = 'Kembalian';
+                label.className = 'text-sm font-medium text-slate-500';
+                value.textContent = 'Rp 0';
+                value.className = 'text-lg font-bold text-slate-800';
+            } else if (diff < 0) {
+                box.className = 'w-full rounded-xl px-4 py-3 bg-red-50 border border-red-200 flex items-center justify-between min-h-[54px]';
+                label.textContent = 'Uang Kurang';
+                label.className = 'text-sm font-semibold text-red-600';
+                value.textContent = formatRupiah(Math.abs(diff));
+                value.className = 'text-lg font-bold text-red-700';
+            } else {
+                box.className = 'w-full rounded-xl px-4 py-3 bg-tani-50 border border-tani-200 flex items-center justify-between min-h-[54px]';
+                label.textContent = 'Kembalian';
+                label.className = 'text-sm font-semibold text-tani-700';
+                value.textContent = formatRupiah(diff);
+                value.className = 'text-lg font-bold text-tani-800';
+            }
+        }
+
+        function saveTransaction() {
+            const weight = parseFloat(document.getElementById('input-weight').value) || 0;
+            const prod = appData.products[selectedType];
+            const total = getCurrentTotal();
+            const buyer = document.getElementById('input-buyer').value.trim();
+            const note = document.getElementById('input-note').value.trim();
+
+            if (weight <= 0) {
+                showToast('Masukkan jumlah berat pupuk terlebih dahulu!', true);
+                return;
+            }
+            if (weight > prod.stock) {
+                showToast(`Stok ${prod.name} tidak mencukupi!`, true);
+                return;
+            }
+
+            let paid = 0;
+            let change = 0;
+            let remainingDebt = 0;
+            let phone = '';
+            let status = 'Lunas';
+
+            if (paymentMethod === 'tunai') {
+                paid = parseFloat(document.getElementById('input-paid').value) || 0;
+                if (paid < total) {
+                    showToast('Uang dibayar masih kurang dari total harga!', true);
+                    return;
+                }
+                change = paid - total;
+            } else {
+                if (!buyer) {
+                    showToast('Nama pembeli wajib diisi untuk transaksi Bon / Hutang!', true);
+                    document.getElementById('input-buyer').focus();
+                    return;
+                }
+                const dp = Math.max(0, parseFloat(document.getElementById('input-dp').value) || 0);
+                if (dp > total) {
+                    showToast('Nominal DP tidak boleh melebihi total harga!', true);
+                    return;
+                }
+                paid = dp;
+                remainingDebt = total - dp;
+                status = remainingDebt > 0 ? 'Belum Lunas' : 'Lunas';
+                phone = document.getElementById('input-phone').value.trim();
+            }
+
+            const profit = Math.round((prod.sell - prod.cost) * weight);
+            const tx = {
+                id: 'TX-' + Date.now(),
+                date: new Date().toISOString(),
+                type: selectedType,
+                productName: prod.name,
+                weight: weight,
+                pricePerKg: prod.sell,
+                costPerKg: prod.cost,
+                total: total,
+                paymentMethod: paymentMethod,
+                paid: paid,
+                change: change,
+                remainingDebt: remainingDebt,
+                status: status,
+                phone: phone,
+                profit: profit,
+                buyer: buyer || 'Umum',
+                note: note
+            };
+
+            // Kurangi stok & simpan riwayat
+            appData.products[selectedType].stock = Math.round((prod.stock - weight) * 100) / 100;
+            appData.transactions.unshift(tx);
+            persistData();
+            renderDashboard();
+
+            // Tampilkan Struk
+            showReceipt(tx);
+
+            // Reset form
+            document.getElementById('input-weight').value = '';
+            document.getElementById('input-paid').value = '';
+            document.getElementById('input-dp').value = '';
+            document.getElementById('input-phone').value = '';
+            document.getElementById('input-buyer').value = '';
+            document.getElementById('input-note').value = '';
+            calculateTotal();
+            showToast(paymentMethod === 'bon' ? 'Catatan bon berhasil disimpan!' : 'Transaksi berhasil disimpan!');
+        }
+
+        function showReceipt(tx) {
+            document.getElementById('rcp-date').textContent = formatDateTime(tx.date);
+            document.getElementById('rcp-buyer').textContent = tx.buyer;
+            document.getElementById('rcp-product').textContent = 'Pupuk ' + tx.productName;
+            document.getElementById('rcp-weight').textContent = formatKg(tx.weight);
+            document.getElementById('rcp-price').textContent = formatRupiah(tx.pricePerKg);
+            document.getElementById('rcp-total').textContent = formatRupiah(tx.total);
+
+            const methodEl = document.getElementById('rcp-method');
+            const paidLabel = document.getElementById('rcp-paid-label');
+            const changeRow = document.getElementById('rcp-change-row');
+            const changeLabel = document.getElementById('rcp-change-label');
+
+            if (tx.paymentMethod === 'bon') {
+                methodEl.textContent = 'BON / HUTANG';
+                methodEl.className = 'font-bold text-rose-600';
+                paidLabel.textContent = 'DP / Dibayar:';
+                document.getElementById('rcp-paid').textContent = formatRupiah(tx.paid);
+                changeRow.className = 'flex justify-between font-bold text-rose-700';
+                changeLabel.textContent = 'Sisa Hutang:';
+                document.getElementById('rcp-change').textContent = formatRupiah(tx.remainingDebt);
+            } else {
+                methodEl.textContent = 'Tunai';
+                methodEl.className = 'font-bold text-tani-700';
+                paidLabel.textContent = 'Dibayar:';
+                document.getElementById('rcp-paid').textContent = formatRupiah(tx.paid);
+                changeRow.className = 'flex justify-between font-semibold text-tani-700';
+                changeLabel.textContent = 'Kembalian:';
+                document.getElementById('rcp-change').textContent = formatRupiah(tx.change);
+            }
+
+            const noteEl = document.getElementById('rcp-note');
+            if (tx.note) {
+                noteEl.textContent = 'Catatan: ' + tx.note;
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.classList.add('hidden');
+            }
+
+            const modal = document.getElementById('receipt-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        // --- LOGIKA DAFTAR BON / HUTANG ---
+        function setDebtFilter(filter) {
+            debtFilter = filter;
+            const btnUnpaid = document.getElementById('debt-filter-unpaid');
+            const btnAll = document.getElementById('debt-filter-all');
+            if (filter === 'unpaid') {
+                btnUnpaid.className = 'px-3 py-1.5 rounded-lg bg-white text-rose-700 shadow-sm';
+                btnAll.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+            } else {
+                btnAll.className = 'px-3 py-1.5 rounded-lg bg-white text-rose-700 shadow-sm';
+                btnUnpaid.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+            }
+            renderDebts();
+        }
+
+        function renderDebts() {
+            const tbody = document.getElementById('debt-tbody');
+            const empty = document.getElementById('debt-empty');
+            const debts = appData.transactions.filter(tx => tx.paymentMethod === 'bon');
+            const filtered = debtFilter === 'unpaid' ? debts.filter(tx => tx.remainingDebt > 0) : debts;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            tbody.innerHTML = filtered.map(tx => {
+                const isLunas = tx.remainingDebt <= 0;
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-4">
+                            <p class="font-semibold text-slate-900">${tx.buyer}</p>
+                            <p class="text-xs text-slate-500">${formatDateTime(tx.date)}</p>
+                            ${tx.phone ? `<p class="text-[11px] text-blue-600">${tx.phone}</p>` : ''}
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="font-medium text-slate-800">${tx.productName}</span>
+                            <span class="text-xs text-slate-500 block">${formatKg(tx.weight)}</span>
+                        </td>
+                        <td class="py-3 px-4 text-right font-semibold">${formatRupiah(tx.total)}</td>
+                        <td class="py-3 px-4 text-right text-emerald-700 font-medium">${formatRupiah(tx.paid)}</td>
+                        <td class="py-3 px-4 text-right font-bold ${isLunas ? 'text-slate-400' : 'text-rose-700'}">${formatRupiah(tx.remainingDebt)}</td>
+                        <td class="py-3 px-4 text-center">
+                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${isLunas ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                                ${isLunas ? 'Lunas' : 'Belum Lunas'}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            ${!isLunas ? `
+                                <button type="button" onclick="openPayDebtModal('${tx.id}')" class="px-3 py-1.5 rounded-xl bg-tani-600 hover:bg-tani-700 text-white text-xs font-semibold transition">
+                                    Catat Cicilan / Bayar
+                                </button>
+                            ` : `<span class="text-xs text-slate-400">Selesai</span>`}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openPayDebtModal(id) {
+            const tx = appData.transactions.find(t => t.id === id);
+            if (!tx) return;
+            payDebtTargetId = id;
+            document.getElementById('pay-debt-buyer').textContent = tx.buyer;
+            document.getElementById('pay-debt-desc').textContent = `${tx.productName} (${formatKg(tx.weight)}) - Total ${formatRupiah(tx.total)}`;
+            document.getElementById('pay-debt-remaining').textContent = formatRupiah(tx.remainingDebt);
+            document.getElementById('pay-debt-amount').value = tx.remainingDebt;
+            const modal = document.getElementById('pay-debt-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePayDebtModal() {
+            payDebtTargetId = null;
+            const modal = document.getElementById('pay-debt-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function fillFullDebtPayment() {
+            const tx = appData.transactions.find(t => t.id === payDebtTargetId);
+            if (tx) document.getElementById('pay-debt-amount').value = tx.remainingDebt;
+        }
+
+        function submitDebtPayment() {
+            const tx = appData.transactions.find(t => t.id === payDebtTargetId);
+            if (!tx) return;
+            const amount = Math.max(0, parseFloat(document.getElementById('pay-debt-amount').value) || 0);
+            if (amount <= 0) {
+                showToast('Masukkan nominal pembayaran yang valid!', true);
+                return;
+            }
+            const payActual = Math.min(amount, tx.remainingDebt);
+            tx.paid += payActual;
+            tx.remainingDebt = Math.max(0, tx.total - tx.paid);
+            tx.status = tx.remainingDebt <= 0 ? 'Lunas' : 'Belum Lunas';
+
+            persistData();
+            renderDashboard();
+            renderDebts();
+            closePayDebtModal();
+            showToast(tx.remainingDebt <= 0 ? 'Bon berhasil dilunasi!' : `Cicilan ${formatRupiah(payActual)} berhasil dicatat!`);
+        }
+
+        // --- LOGIKA STOK, HARGA & TAMBAH PRODUK BARU ---
+        function loadSettingsForm() {
+            const restockSelect = document.getElementById('restock-type');
+            const grid = document.getElementById('settings-products-grid');
+            const keys = Object.keys(appData.products);
+
+            restockSelect.innerHTML = keys.map(k => `<option value="${k}">${appData.products[k].name}</option>`).join('');
+
+            grid.innerHTML = keys.map(k => {
+                const p = appData.products[k];
+                const margin = p.sell - p.cost;
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-900">${p.name}</h3>
+                                <p class="text-[11px] text-slate-500">Sisa stok: ${formatKg(p.stock)}</p>
+                            </div>
+                            <span id="margin-${k}" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-tani-100 text-tani-800">Untung: ${formatRupiah(margin)}/kg</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Modal / kg (Rp)</label>
+                                <input type="number" id="setting-cost-${k}" value="${p.cost}" oninput="updateMarginPreview('${k}')" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-tani-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Jual / kg (Rp)</label>
+                                <input type="number" id="setting-sell-${k}" value="${p.sell}" oninput="updateMarginPreview('${k}')" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-tani-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Stok (kg)</label>
+                                <input type="number" id="setting-stock-${k}" value="${p.stock}" step="0.1" min="0" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-tani-500">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateMarginPreview(key) {
+            const cost = parseFloat(document.getElementById(`setting-cost-${key}`).value) || 0;
+            const sell = parseFloat(document.getElementById(`setting-sell-${key}`).value) || 0;
+            const badge = document.getElementById(`margin-${key}`);
+            if (badge) badge.textContent = 'Untung: ' + formatRupiah(sell - cost) + '/kg';
+        }
+
+        function savePrices() {
+            Object.keys(appData.products).forEach(k => {
+                const costEl = document.getElementById(`setting-cost-${k}`);
+                const sellEl = document.getElementById(`setting-sell-${k}`);
+                const stockEl = document.getElementById(`setting-stock-${k}`);
+                if (costEl && sellEl) {
+                    appData.products[k].cost = Math.max(0, parseFloat(costEl.value) || 0);
+                    appData.products[k].sell = Math.max(0, parseFloat(sellEl.value) || 0);
+                }
+                if (stockEl) {
+                    appData.products[k].stock = Math.max(0, Math.round((parseFloat(stockEl.value) || 0) * 100) / 100);
+                }
+            });
+            persistData();
+            renderDashboard();
+            loadSettingsForm();
+            calculateTotal();
+            showToast('Harga & stok berhasil diperbarui!');
+        }
+
+        function openAddProductModal() {
+            document.getElementById('new-prod-name').value = '';
+            document.getElementById('new-prod-cost').value = '';
+            document.getElementById('new-prod-sell').value = '';
+            document.getElementById('new-prod-stock').value = '';
+            const modal = document.getElementById('add-product-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddProductModal() {
+            const modal = document.getElementById('add-product-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveNewProduct() {
+            const name = document.getElementById('new-prod-name').value.trim();
+            const cost = Math.max(0, parseFloat(document.getElementById('new-prod-cost').value) || 0);
+            const sell = Math.max(0, parseFloat(document.getElementById('new-prod-sell').value) || 0);
+            const stock = Math.max(0, parseFloat(document.getElementById('new-prod-stock').value) || 0);
+
+            if (!name) {
+                showToast('Masukkan nama pupuk terlebih dahulu!', true);
+                return;
+            }
+            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '') || ('prod_' + Date.now());
+            const key = appData.products[slug] ? `${slug}_${Date.now()}` : slug;
+
+            appData.products[key] = { name, cost, sell, stock };
+            persistData();
+            renderDashboard();
+            loadSettingsForm();
+            closeAddProductModal();
+            showToast(`Produk "${name}" berhasil ditambahkan!`);
+        }
+
+        function addStock() {
+            const type = document.getElementById('restock-type').value;
+            const unit = document.getElementById('restock-unit').value;
+            const qty = parseFloat(document.getElementById('restock-qty').value) || 0;
+
+            if (qty <= 0) {
+                showToast('Masukkan jumlah stok yang valid!', true);
+                return;
+            }
+
+            const addedKg = unit === 'karung' ? qty * 50 : qty;
+            appData.products[type].stock = Math.round((appData.products[type].stock + addedKg) * 100) / 100;
+            persistData();
+            renderDashboard();
+            document.getElementById('restock-qty').value = '';
+            showToast(`Berhasil menambah ${formatKg(addedKg)} ${appData.products[type].name}!`);
+        }
+
+        // --- LOGIKA RIWAYAT & EKSPOR CSV ---
+        function setHistoryFilter(filter) {
+            historyFilter = filter;
+            const btnToday = document.getElementById('filter-today');
+            const btnAll = document.getElementById('filter-all');
+            if (filter === 'today') {
+                btnToday.className = 'px-3 py-1.5 rounded-lg bg-white text-tani-700 shadow-sm';
+                btnAll.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+            } else {
+                btnAll.className = 'px-3 py-1.5 rounded-lg bg-white text-tani-700 shadow-sm';
+                btnToday.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('history-tbody');
+            const emptyState = document.getElementById('history-empty');
+
+            const filtered = historyFilter === 'today'
+                ? appData.transactions.filter(tx => isToday(tx.date))
+                : appData.transactions;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(tx => {
+                const isBon = tx.paymentMethod === 'bon';
+                return `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="py-3 px-4">
+                        <p class="font-semibold text-slate-800">${tx.buyer}</p>
+                        <p class="text-xs text-slate-500">${formatDateTime(tx.date)}</p>
+                    </td>
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+                                ${tx.productName}
+                            </span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${isBon ? (tx.remainingDebt > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700') : 'bg-slate-100 text-slate-700'}">
+                                ${isBon ? (tx.remainingDebt > 0 ? 'Bon' : 'Bon (Lunas)') : 'Tunai'}
+                            </span>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-right font-medium">${formatKg(tx.weight)}</td>
+                    <td class="py-3 px-4 text-right font-bold text-slate-900">${formatRupiah(tx.total)}</td>
+                    <td class="py-3 px-4 text-right font-semibold text-emerald-700">${formatRupiah(tx.profit)}</td>
+                    <td class="py-3 px-4 text-center">
+                        <button type="button" onclick="openDeleteConfirm('${tx.id}')" title="Hapus & Kembalikan Stok" class="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `}).join('');
+            lucide.createIcons();
+        }
+
+        function openDeleteConfirm(id) {
+            deleteTargetId = id;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            deleteTargetId = null;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('btn-confirm-delete').addEventListener('click', () => {
+            if (!deleteTargetId) return;
+            const idx = appData.transactions.findIndex(t => t.id === deleteTargetId);
+            if (idx > -1) {
+                const tx = appData.transactions[idx];
+                // Kembalikan stok
+                appData.products[tx.type].stock = Math.round((appData.products[tx.type].stock + tx.weight) * 100) / 100;
+                appData.transactions.splice(idx, 1);
+                persistData();
+                renderDashboard();
+                renderHistory();
+                showToast('Transaksi dihapus & stok dikembalikan.');
+            }
+            closeConfirmModal();
+        });
+
+        function exportToCSV() {
+            if (appData.transactions.length === 0) {
+                showToast('Belum ada data transaksi untuk diekspor.', true);
+                return;
+            }
+            const headers = ['ID Transaksi', 'Tanggal & Waktu', 'Pembeli', 'No HP', 'Jenis Pupuk', 'Berat (kg)', 'Harga Jual/kg', 'Total (Rp)', 'Metode', 'Dibayar/DP (Rp)', 'Sisa Hutang (Rp)', 'Status', 'Untung (Rp)', 'Catatan'];
+            const rows = appData.transactions.map(tx => [
+                tx.id,
+                `"${formatDateTime(tx.date)}"`,
+                `"${tx.buyer.replace(/"/g, '""')}"`,
+                `"${tx.phone || '-'}"`,
+                tx.productName,
+                tx.weight,
+                tx.pricePerKg,
+                tx.total,
+                tx.paymentMethod === 'bon' ? 'Bon' : 'Tunai',
+                tx.paid || 0,
+                tx.remainingDebt || 0,
+                tx.status || 'Lunas',
+                tx.profit,
+                `"${(tx.note || '').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Laporan_Pupuk_SumberHarapan_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File CSV berhasil diunduh!');
+        }
+
+        // --- INISIALISASI ---
+        function init() {
+            const now = new Date();
+            document.getElementById('current-date').textContent = now.toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            renderDashboard();
+            calculateTotal();
+            lucide.createIcons();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
